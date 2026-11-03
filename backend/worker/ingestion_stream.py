@@ -148,6 +148,13 @@ class IngestionWorker:
             message,
             json.dumps(details or {})
         ))
+        # Keep SQLite database lightweight: prune older records beyond MAX_AUDIT_LOGS_KEPT
+        cursor.execute("""
+            DELETE FROM audit_logs 
+            WHERE id NOT IN (
+                SELECT id FROM audit_logs ORDER BY id DESC LIMIT 500
+            )
+        """)
         conn.commit()
         conn.close()
 
@@ -201,6 +208,9 @@ class IngestionWorker:
             "granule_id": granule_id,
             "file_hash": file_hash,
             "timestamp": granule_data["timestamp"],
+            "data_source": granule_data.get("data_source", "SYNTHETIC_CALIBRATED"),
+            "is_live": granule_data.get("is_live", False),
+            "live_satellite_provider": granule_data.get("live_satellite_provider", "NASA_GIBS"),
             "center": {
                 "lat": granule_data["center_lat"],
                 "lon": granule_data["center_lon"]
@@ -209,9 +219,14 @@ class IngestionWorker:
 
         self.record_audit_log(
             event_type="NEW_SATELLITE_PASS",
-            message=f"Ingested multi-spectral granule for {granule_data['storm_name']} ({granule_id})",
+            message=f"Ingested multi-spectral granule for {granule_data['storm_name']} ({granule_id}) [Feed: {granule_data.get('live_satellite_provider', 'SYNTHETIC')}]",
             level="INFO",
-            details={"granule_id": granule_id, "file_hash": file_hash[:16]}
+            details={
+                "granule_id": granule_id,
+                "file_hash": file_hash[:16],
+                "data_source": granule_data.get("data_source", "SYNTHETIC_CALIBRATED"),
+                "is_live": granule_data.get("is_live", False)
+            }
         )
 
         # Step 2: Run AI Model Inference with Physics Verification
@@ -228,9 +243,12 @@ class IngestionWorker:
             timestamp_iso=granule_data["timestamp"]
         )
 
-        # Attach image previews & track history
+        # Attach image previews, track history, and live satellite metadata
         inference_result["previews"] = granule_data.get("previews", {})
         inference_result["history"] = granule_data.get("history", [])
+        inference_result["data_source"] = granule_data.get("data_source", "SYNTHETIC_CALIBRATED")
+        inference_result["is_live"] = granule_data.get("is_live", False)
+        inference_result["live_satellite_provider"] = granule_data.get("live_satellite_provider", "NASA_GIBS")
 
         # Step 3: Cache and Persist
         self._latest_inference_cache[storm_id] = inference_result
@@ -264,6 +282,12 @@ class IngestionWorker:
             json.dumps(inference_result),
             datetime.datetime.utcnow().isoformat() + "Z"
         ))
+        cursor.execute("""
+            DELETE FROM inference_history
+            WHERE id NOT IN (
+                SELECT id FROM inference_history ORDER BY id DESC LIMIT 500
+            )
+        """)
         conn.commit()
         conn.close()
 
@@ -305,10 +329,16 @@ class IngestionWorker:
         logger.info("Continuous Ingestion Worker loop started.")
         self.record_audit_log("WORKER_START", "Continuous Ingestion Worker daemon initialized.", level="INFO")
 
+        # Sync active storms from live NOAA feeds if available
+        try:
+            data_fetcher.fetch_realtime_ibtracs_active()
+        except Exception as e:
+            logger.debug(f"IBTrACS startup sync: {e}")
+
         # Initial warm-up pass for all active storms
-        for storm_id in data_fetcher.active_simulated_storms.keys():
+        for storm_id in list(data_fetcher.active_simulated_storms.keys()):
             try:
-                granule = data_fetcher.generate_next_granule(storm_id)
+                granule = await asyncio.to_thread(data_fetcher.generate_next_granule, storm_id)
                 await self.process_granule(granule)
             except Exception as e:
                 logger.error(f"Error during warmup pass for {storm_id}: {e}")
@@ -319,7 +349,7 @@ class IngestionWorker:
                 for storm_id in list(data_fetcher.active_simulated_storms.keys()):
                     if not self.is_running:
                         break
-                    granule = data_fetcher.generate_next_granule(storm_id)
+                    granule = await asyncio.to_thread(data_fetcher.generate_next_granule, storm_id)
                     await self.process_granule(granule)
                     # Pause between storms
                     await asyncio.sleep(self.poll_interval / max(1, len(data_fetcher.active_simulated_storms)))

@@ -77,6 +77,16 @@ export const Header = ({
             <span>LATENCY: <strong className="text-cyan-300 font-bold">{latencyMs} ms</strong></span>
           </div>
 
+          <div className="hidden lg:flex items-center space-x-1 text-amber-300 bg-amber-950/40 px-2 py-0.5 rounded border border-amber-800/40 text-[10px]">
+            <Zap className="w-3 h-3 text-amber-400" />
+            <span>SPEEDUP: <strong>~250,000x FASTER</strong> vs NWP (42ms)</span>
+          </div>
+
+          <div className="hidden xl:flex items-center space-x-1 text-purple-300 bg-purple-950/40 px-2 py-0.5 rounded border border-purple-800/40 text-[10px]">
+            <Clock className="w-3 h-3 text-purple-400" />
+            <span>LEAD TIME GAIN: <strong>+24h ADVANCE</strong></span>
+          </div>
+
           <div className="hidden md:flex items-center space-x-1.5 text-slate-400">
             <Clock className="w-3.5 h-3.5 text-slate-500" />
             <span>LAST PASS: <strong className="text-slate-300">

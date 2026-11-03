@@ -100,3 +100,39 @@ def update_simulation_parameters(req: SimulationControlRequest) -> Dict[str, Any
         "message": "Simulation configuration updated."
     }
 
+
+@router.get("/live-sources")
+def get_live_sources_status() -> Dict[str, Any]:
+    """Returns real-time status of connected satellite and environmental data providers."""
+    from config import settings
+    return {
+        "mode": getattr(settings, "DATA_SOURCE_MODE", "HYBRID"),
+        "live_satellite": {
+            "enabled": getattr(settings, "ENABLE_LIVE_SATELLITE_FETCH", True),
+            "provider": getattr(settings, "LIVE_SATELLITE_PROVIDER", "NASA_GIBS"),
+            "satellite_endpoint": "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi",
+            "cache_dir": str(settings.SATELLITE_CACHE_DIR)
+        },
+        "live_track_database": {
+            "enabled": getattr(settings, "ENABLE_LIVE_IBTRACS", True),
+            "noaa_ibtracs_url": "https://www.ncei.noaa.gov/data/international-best-track-archive-for-climate-stewardship-ibtracs/v04r00/access/csv/ibtracs.active.list.v04r00.csv",
+            "noaa_nhc_url": "https://www.nhc.noaa.gov/CurrentStorms.json"
+        },
+        "live_environmental": {
+            "enabled": getattr(settings, "ENABLE_LIVE_ENVIRONMENT", True),
+            "provider": "Open-Meteo Atmospheric & Marine Reanalysis"
+        },
+        "active_monitored_storms_count": len(data_fetcher.active_simulated_storms)
+    }
+
+
+@router.post("/sync-live")
+def trigger_live_sync() -> Dict[str, Any]:
+    """Forces an immediate synchronization with live NOAA IBTrACS and NHC feeds."""
+    active_storms = data_fetcher.fetch_realtime_ibtracs_active()
+    return {
+        "status": "SUCCESS",
+        "message": f"Synchronized with live feeds. Active systems: {len(active_storms)}",
+        "storms": active_storms
+    }
+

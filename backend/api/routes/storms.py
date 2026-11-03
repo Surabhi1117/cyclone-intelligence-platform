@@ -3,10 +3,12 @@ Storm Tracking and AI Inference REST API Routes.
 """
 
 from typing import List, Dict, Any, Optional
+import asyncio
 from fastapi import APIRouter, HTTPException, Query
 
 from worker.data_fetcher import data_fetcher
 from worker.ingestion_stream import ingestion_worker
+from core.geo_cities import evaluate_coastal_city_impact
 
 router = APIRouter(prefix="/storms", tags=["Storms"])
 
@@ -48,9 +50,19 @@ async def get_storm_latest(storm_id: str) -> Dict[str, Any]:
         storm = data_fetcher.get_storm(storm_id)
         if not storm:
             raise HTTPException(status_code=404, detail=f"Storm {storm_id} not found.")
-        granule = data_fetcher.generate_next_granule(storm_id)
+        granule = await asyncio.to_thread(data_fetcher.generate_next_granule, storm_id)
         latest = await ingestion_worker.process_granule(granule)
-        
+
+    if latest and "impacted_cities" not in latest:
+        storm = data_fetcher.get_storm(storm_id)
+        if storm:
+            latest["impacted_cities"] = evaluate_coastal_city_impact(
+                current_lat=storm.current_lat,
+                current_lon=storm.current_lon,
+                vmax_kts=storm.vmax_kts,
+                forecast_track=latest.get("forecast_track", [])
+            )
+
     return latest
 
 

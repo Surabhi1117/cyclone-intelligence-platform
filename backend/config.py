@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     ENABLE_SYNTHETIC_FALLBACK: bool = True
     MAX_AUDIT_LOGS_KEPT: int = 500
 
+    # Live Satellite & Environmental Data Feeds
+    ENABLE_LIVE_SATELLITE_FETCH: bool = True
+    LIVE_SATELLITE_PROVIDER: str = "NASA_GIBS"  # "NASA_GIBS" | "NOAA_RAMMB" | "AUTO"
+    SATELLITE_REQUEST_TIMEOUT_SECONDS: float = 4.0
+    ENABLE_LIVE_IBTRACS: bool = True
+    ENABLE_LIVE_ENVIRONMENT: bool = True
+    DATA_SOURCE_MODE: str = "HYBRID"  # "HYBRID" (prefer live, fallback synthetic) | "LIVE_ONLY" | "SIMULATED"
+    ONLY_SHOW_LIVE_STORMS: bool = True  # Only display verified live cyclones from NOAA IBTrACS & NHC
+
     # Cyclone Model Hyperparameters
     DEVICE: str = "cpu"  # Will auto-detect cuda if available
     USE_FP16: bool = False  # Set true on CUDA devices

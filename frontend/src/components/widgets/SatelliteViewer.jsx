@@ -201,8 +201,17 @@ export const SatelliteViewer = ({ stormData, isLoading }) => {
         )}
 
         {/* Top-Right Granule Tag */}
-        <div className="absolute top-2 right-2 bg-[#070b14]/80 border border-[#1e2f52] px-2 py-0.5 rounded text-[10px] font-mono text-slate-300">
-          1000×1000 km (128²)
+        <div className="absolute top-2 right-2 flex items-center space-x-1.5 bg-[#070b14]/90 border border-[#1e2f52] px-2 py-0.5 rounded text-[10px] font-mono text-slate-300 backdrop-blur-sm">
+          {stormData?.is_live ? (
+            <span className="flex items-center text-emerald-400 font-bold">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse mr-1.5" />
+              LIVE ({stormData?.live_satellite_provider || 'NASA GIBS'})
+            </span>
+          ) : (
+            <span className="text-slate-400">
+              1000×1000 km (128²)
+            </span>
+          )}
         </div>
       </div>
 

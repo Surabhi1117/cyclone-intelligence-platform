@@ -123,5 +123,5 @@ async def websocket_live_feed(websocket: WebSocket):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host=settings.HOST, port=settings.PORT, reload=settings.DEBUG)
+    uvicorn.run(app, host=settings.HOST, port=settings.PORT)
 

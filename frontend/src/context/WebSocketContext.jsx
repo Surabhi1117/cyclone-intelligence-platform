@@ -16,8 +16,7 @@ export const WebSocketProvider = ({ children }) => {
       return import.meta.env.VITE_WS_URL;
     }
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const host = window.location.port === '5173' || window.location.port === '5174' ? '127.0.0.1:8001' : window.location.host;
-    return `${protocol}//${host}/ws/live-feed`;
+    return `${protocol}//${window.location.host}/ws/live-feed`;
   };
 
   const connect = useCallback(() => {

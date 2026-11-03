@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   MapContainer, 
   TileLayer, 
@@ -18,19 +18,44 @@ import {
   Maximize2, 
   ShieldCheck, 
   Sliders,
-  Wind
+  Wind,
+  Locate,
+  Crosshair,
+  Zap
 } from 'lucide-react';
 import { Card } from '../ui/Card';
 import { CategoryBadge } from '../ui/Badge';
 
-// Helper to center map dynamically when storm changes
-const MapCenterController = ({ center }) => {
+// High-Performance Map Center Controller
+// Prevents continuous jerking / resetting while user is inspecting or dragging the map
+const MapCenterController = ({ center, stormId, autoFollow, triggerCenter }) => {
   const map = useMap();
+  const lastStormIdRef = useRef(stormId);
+
+  // Automatically center when switching storms
   useEffect(() => {
-    if (center && center.lat !== undefined && center.lon !== undefined) {
-      map.setView([center.lat, center.lon], map.getZoom() || 6, { animate: true });
+    if (stormId && stormId !== lastStormIdRef.current) {
+      lastStormIdRef.current = stormId;
+      if (center && center.lat !== undefined && center.lon !== undefined) {
+        map.setView([center.lat, center.lon], 6, { animate: true });
+      }
     }
-  }, [center, map]);
+  }, [stormId, center, map]);
+
+  // Center on demand when user clicks "Center on Eye" button
+  useEffect(() => {
+    if (triggerCenter > 0 && center && center.lat !== undefined && center.lon !== undefined) {
+      map.flyTo([center.lat, center.lon], map.getZoom() || 6, { duration: 0.8 });
+    }
+  }, [triggerCenter, center, map]);
+
+  // If user explicitly enabled auto-follow, gently pan
+  useEffect(() => {
+    if (autoFollow && center && center.lat !== undefined && center.lon !== undefined) {
+      map.panTo([center.lat, center.lon], { animate: true, duration: 0.6 });
+    }
+  }, [autoFollow, center, map]);
+
   return null;
 };
 
@@ -70,13 +95,40 @@ const createForecastNodeIcon = (horizon, vmax) => {
   return L.divIcon({
     className: 'custom-fcst-icon',
     html: `
-      <div class="bg-[#121d33] border border-cyan-400 text-cyan-300 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shadow-lg">
-        +${horizon}h
+      <div class="bg-[#0b1329] border border-cyan-400/90 text-cyan-300 text-[9px] font-mono font-bold px-1.5 py-0.5 rounded shadow-lg shadow-cyan-950/80 whitespace-nowrap flex items-center gap-1">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block animate-pulse"></span>
+        <span>+${horizon}h</span>
       </div>
     `,
-    iconSize: [34, 18],
-    iconAnchor: [17, 9]
+    iconSize: [40, 18],
+    iconAnchor: [20, 9]
   });
+};
+
+// 100% Free & Unrestricted Tile Layers (Zero API Key, Zero Watermarks)
+const TILE_LAYERS = {
+  dark: {
+    name: 'Dark Canvas',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    referenceUrl: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; ESRI Dark Canvas'
+  },
+  satellite: {
+    name: 'Satellite Imagery',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; ESRI World Imagery'
+  },
+  osm: {
+    name: 'OpenStreetMap',
+    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    subdomains: 'abc',
+    attribution: '&copy; OpenStreetMap contributors'
+  },
+  ocean: {
+    name: 'Ocean Bathymetry',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',
+    attribution: '&copy; ESRI Ocean'
+  }
 };
 
 export const TrajectoryMap = ({ stormData, isLoading }) => {
@@ -85,20 +137,15 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
   const [showUncertaintyCone, setShowUncertaintyCone] = useState(true);
   const [showWindRadii, setShowWindRadii] = useState(true);
   const [baseMap, setBaseMap] = useState('dark');
+  const [autoFollow, setAutoFollow] = useState(false);
+  const [triggerCenter, setTriggerCenter] = useState(0);
 
   const center = stormData?.center || { lat: 15.4, lon: 67.8 };
+  const stormId = stormData?.storm_id || 'ACTIVE';
   const history = stormData?.history || [];
   const forecastTrack = stormData?.forecast_track || [];
   const currentIntensity = stormData?.current_intensity || { vmax_kts: 65, pmin_hpa: 975, category: 'Cyclonic Storm' };
   const previews = stormData?.previews || {};
-
-  // Tile layers (100% free, no API key or watermark required)
-  const TILE_LAYERS = {
-    dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-    satellite: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-    ocean: 'https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}',
-    osm: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png'
-  };
 
   // Build Uncertainty Cone Polygon from forecast track
   const conePolygonCoords = useMemo(() => {
@@ -113,7 +160,7 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
 
     forecastTrack.forEach((pt) => {
       // Expanding uncertainty radius with lead time
-      const spreadDeg = Math.max(0.3, pt.horizon_h * 0.035);
+      const spreadDeg = Math.max(0.35, pt.horizon_h * 0.04);
       const sigmaLat = pt.sigma_lat || spreadDeg;
       const sigmaLon = pt.sigma_lon || spreadDeg;
 
@@ -123,30 +170,32 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
 
     // Complete closed polygon loop: left boundary forward, right boundary backward
     return [...leftBoundary, ...rightBoundary.reverse()];
-  }, [center, forecastTrack]);
+  }, [center.lat, center.lon, forecastTrack]);
 
   // History path coordinates
   const historyPath = useMemo(() => {
     const coords = history.map((h) => [h.lat, h.lon]);
     coords.push([center.lat, center.lon]);
     return coords;
-  }, [history, center]);
+  }, [history, center.lat, center.lon]);
 
   // Forecast path coordinates
   const forecastPath = useMemo(() => {
     const coords = [[center.lat, center.lon]];
     forecastTrack.forEach((f) => coords.push([f.lat, f.lon]));
     return coords;
-  }, [center, forecastTrack]);
+  }, [center.lat, center.lon, forecastTrack]);
 
-  // Calculate 1000km x 1000km raster bounding box
+  // Calculate 1000km x 1000km raster bounding box (memoized to prevent raster thrashing)
   const heatmapBounds = useMemo(() => {
     const halfDeg = 1000.0 / (111.0 * 2.0);
     return [
       [center.lat - halfDeg, center.lon - halfDeg],
       [center.lat + halfDeg, center.lon + halfDeg]
     ];
-  }, [center]);
+  }, [Math.round(center.lat * 10), Math.round(center.lon * 10)]);
+
+  const activeTileConfig = TILE_LAYERS[baseMap] || TILE_LAYERS.dark;
 
   return (
     <Card 
@@ -154,7 +203,31 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
       icon={Compass}
       className="h-[520px]"
       headerAction={
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-1.5 flex-wrap">
+          {/* Quick Center Eye Button */}
+          <button
+            onClick={() => setTriggerCenter((prev) => prev + 1)}
+            className="flex items-center space-x-1 px-2 py-1 rounded text-xs font-mono font-medium bg-[#121d33] border border-[#1e2f52] hover:border-cyan-500 text-slate-300 hover:text-cyan-300 transition-colors"
+            title="Instantly center map on cyclone eye"
+          >
+            <Locate className="w-3 h-3 text-cyan-400" />
+            <span>Center Eye</span>
+          </button>
+
+          {/* Auto-Follow Eye Toggle */}
+          <button
+            onClick={() => setAutoFollow(!autoFollow)}
+            className={`flex items-center space-x-1 px-2 py-1 rounded text-xs font-mono font-medium border transition-colors ${
+              autoFollow 
+                ? 'bg-emerald-950 border-emerald-500 text-emerald-300 shadow-sm shadow-emerald-500/20' 
+                : 'bg-slate-800/60 border-slate-700 text-slate-400 hover:text-slate-200'
+            }`}
+            title="Keep map continuously centered on storm eye"
+          >
+            <Crosshair className={`w-3 h-3 ${autoFollow ? 'animate-pulse text-emerald-400' : ''}`} />
+            <span>{autoFollow ? 'Tracking ON' : 'Free Pan'}</span>
+          </button>
+
           {/* Heatmap overlay toggle */}
           <button
             onClick={() => setShowIRHeatmap(!showIRHeatmap)}
@@ -189,10 +262,10 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
             onChange={(e) => setBaseMap(e.target.value)}
             className="bg-[#070b14] border border-[#1e2f52] text-[11px] rounded px-1.5 py-1 text-slate-300 focus:outline-none"
           >
-            <option value="dark">Dark Canvas</option>
-            <option value="satellite">Satellite</option>
-            <option value="ocean">Bathymetry</option>
+            <option value="dark">Dark Canvas (Clean)</option>
+            <option value="satellite">ESRI Satellite</option>
             <option value="osm">OpenStreetMap</option>
+            <option value="ocean">Bathymetry Ocean</option>
           </select>
         </div>
       }
@@ -204,14 +277,42 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
           className="w-full h-full"
           scrollWheelZoom={true}
           zoomControl={false}
+          preferCanvas={true}
+          zoomAnimation={true}
+          markerZoomAnimation={true}
         >
-          <MapCenterController center={center} />
-          
-          {/* Base Tile Layer */}
-          <TileLayer
-            attribution='&copy; ESRI / OpenStreetMap'
-            url={TILE_LAYERS[baseMap]}
+          <MapCenterController 
+            center={center} 
+            stormId={stormId} 
+            autoFollow={autoFollow} 
+            triggerCenter={triggerCenter} 
           />
+          
+          {/* Base Tile Layer (100% Free, Zero API Key, Zero Watermarks) */}
+          <TileLayer
+            key={`${baseMap}-base`}
+            url={activeTileConfig.url}
+            subdomains={activeTileConfig.subdomains || 'abc'}
+            attribution={activeTileConfig.attribution}
+            maxZoom={16}
+            keepBuffer={4}
+            updateWhenIdle={true}
+            updateWhenZooming={false}
+          />
+
+          {/* Reference Layer with Labels & Coastline Borders (for Dark Canvas) */}
+          {activeTileConfig.referenceUrl && (
+            <TileLayer
+              key={`${baseMap}-ref`}
+              url={activeTileConfig.referenceUrl}
+              attribution=""
+              maxZoom={16}
+              keepBuffer={4}
+              updateWhenIdle={true}
+              updateWhenZooming={false}
+              zIndex={5}
+            />
+          )}
 
           {/* Satellite IR Thermal Raster Overlay */}
           {showIRHeatmap && previews.tir_10_8 && (
@@ -310,34 +411,41 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
             />
           )}
 
-          {/* Forecast Horizon Waypoints */}
-          {forecastTrack.map((pt, idx) => (
-            <Marker
-              key={`fcst-${idx}`}
-              position={[pt.lat, pt.lon]}
-              icon={createForecastNodeIcon(pt.horizon_h, pt.lat)}
-            >
-              <Popup>
-                <div className="p-1.5 space-y-1 font-mono text-xs">
-                  <div className="font-bold text-cyan-300">Forecast +{pt.horizon_h} Hours</div>
-                  <div className="text-slate-200">Coord: {pt.lat}°N, {pt.lon}°E</div>
-                  <div className="text-slate-400">Position Std: ±{pt.sigma_lat}° lat / ±{pt.sigma_lon}° lon</div>
-                </div>
-              </Popup>
-            </Marker>
-          ))}
+          {/* Forecast Horizon Waypoints - Operational Lead Times */}
+          {forecastTrack
+            .filter((pt) => [12, 24, 48, 72].includes(pt.horizon_h) || pt.horizon_h === forecastTrack[forecastTrack.length - 1].horizon_h)
+            .map((pt, idx) => (
+              <Marker
+                key={`fcst-${idx}`}
+                position={[pt.lat, pt.lon]}
+                icon={createForecastNodeIcon(pt.horizon_h, pt.lat)}
+              >
+                <Popup>
+                  <div className="p-1.5 space-y-1 font-mono text-xs">
+                    <div className="font-bold text-cyan-300">Forecast +{pt.horizon_h} Hours</div>
+                    <div className="text-slate-200">Coord: {pt.lat}°N, {pt.lon}°E</div>
+                    <div className="text-slate-400">Uncertainty Spread: ±{pt.sigma_lat}° lat / ±{pt.sigma_lon}° lon</div>
+                  </div>
+                </Popup>
+              </Marker>
+            ))}
         </MapContainer>
 
         {/* Floating Map Controls & Legend Overlay */}
         <div className="absolute bottom-3 left-3 z-[1000] bg-[#070b14]/90 backdrop-blur-md border border-[#1e2f52] p-2.5 rounded-lg text-[11px] font-mono space-y-1.5 text-slate-300 shadow-xl">
-          <div className="font-bold text-slate-100 flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>
-            <span>TRACK TRAJECTORY LEGEND</span>
+          <div className="font-bold text-slate-100 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1.5">
+              <span className="w-2 h-2 rounded-full bg-cyan-400 inline-block animate-pulse"></span>
+              <span>TRACK TRAJECTORY</span>
+            </div>
+            <span className="text-[10px] text-emerald-400 bg-emerald-950/60 px-1.5 py-0.2 rounded border border-emerald-800/40">
+              CLEAN • NO API KEY
+            </span>
           </div>
           <div className="flex items-center space-x-3 text-[10px]">
-            <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-sky-400 inline-block"></span> Observed Track</span>
-            <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-cyan-400 border-b border-dashed inline-block"></span> AI Forecast (+72h)</span>
-            <span className="flex items-center gap-1"><span className="w-2 h-2 bg-indigo-500/40 border border-indigo-400 inline-block"></span> Uncertainty Cone</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-sky-400 inline-block"></span> Observed</span>
+            <span className="flex items-center gap-1"><span className="w-3 h-0.5 bg-cyan-400 border-b border-dashed inline-block"></span> AI Track</span>
+            <span className="flex items-center gap-1"><span className="w-2 h-2 bg-indigo-500/40 border border-indigo-400 inline-block"></span> Cone</span>
           </div>
 
           {/* IR Opacity Slider if active */}
@@ -361,4 +469,3 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
     </Card>
   );
 };
-

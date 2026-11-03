@@ -31,7 +31,7 @@ export const EarlyWarning = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          storm_id: stormId || 'IO022026_BIPARJOY',
+          storm_id: stormId || '2024147N19089_REMAL',
           bulletin_number: 14
         })
       });
@@ -182,6 +182,70 @@ export const EarlyWarning = () => {
           </Card>
         </div>
       </div>
+
+      {/* Full-Width Section: High-Risk Coastal Cities & Districts Landfall Table */}
+      <Card title="Vulnerable Coastal Cities & Direct Impact Zones (Landfall Cone Analysis)" icon={MapPin}>
+        <div className="overflow-x-auto">
+          {bulletin?.impacted_cities && bulletin.impacted_cities.length > 0 ? (
+            <table className="w-full text-left font-mono text-xs">
+              <thead>
+                <tr className="border-b border-[#1e2f52] text-slate-400 bg-[#070b14]/60 text-[11px]">
+                  <th className="py-2.5 px-3">CITY & REGION</th>
+                  <th className="py-2.5 px-3">COUNTRY</th>
+                  <th className="py-2.5 px-3">DISTANCE TO EYE</th>
+                  <th className="py-2.5 px-3">ETA TO PASS</th>
+                  <th className="py-2.5 px-3">EST. PEAK WIND</th>
+                  <th className="py-2.5 px-3">STORM SURGE</th>
+                  <th className="py-2.5 px-3">ALERT STATUS</th>
+                  <th className="py-2.5 px-3">ACTION DIRECTIVE</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#142038]">
+                {bulletin.impacted_cities.map((city, idx) => {
+                  let alertBadgeClass = 'bg-cyan-950 text-cyan-300 border-cyan-800/50';
+                  if (city.alert_level === 'RED_ALERT') {
+                    alertBadgeClass = 'bg-rose-950 text-rose-300 border-rose-800/60 animate-pulse';
+                  } else if (city.alert_level === 'ORANGE_ALERT') {
+                    alertBadgeClass = 'bg-amber-950 text-amber-300 border-amber-800/50';
+                  }
+
+                  return (
+                    <tr key={idx} className="hover:bg-[#121d33]/50 transition-colors">
+                      <td className="py-2.5 px-3">
+                        <div className="font-bold text-slate-100 flex items-center gap-1.5">
+                          <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                          <span>{city.city}</span>
+                        </div>
+                        <span className="text-[10px] text-slate-400">{city.region}</span>
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-300 font-sans">{city.country}</td>
+                      <td className="py-2.5 px-3 font-bold text-cyan-300">{city.distance_km} km</td>
+                      <td className="py-2.5 px-3 text-amber-300 font-bold">{city.eta_text}</td>
+                      <td className="py-2.5 px-3 text-slate-200">
+                        <strong>{city.peak_wind_kmh}</strong> km/h
+                        <span className="text-[10px] text-slate-500 ml-1">({city.peak_wind_kts} kts)</span>
+                      </td>
+                      <td className="py-2.5 px-3 text-cyan-400 font-bold">~{city.surge_height_m} m</td>
+                      <td className="py-2.5 px-3">
+                        <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border ${alertBadgeClass}`}>
+                          {city.action_badge}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-sans text-[11px] text-slate-300 max-w-xs truncate" title={city.action_directive}>
+                        {city.action_directive}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          ) : (
+            <div className="py-8 text-center text-slate-500 font-mono text-xs">
+              System is currently in open ocean (&gt;650 km from major registered coastal population centers).
+            </div>
+          )}
+        </div>
+      </Card>
     </div>
   );
 };
