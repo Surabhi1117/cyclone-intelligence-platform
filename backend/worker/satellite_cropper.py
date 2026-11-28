@@ -159,21 +159,22 @@ class SatelliteCropper:
 
     def render_tir_colormap(self, tir_kelvin: np.ndarray) -> str:
         """
-        Renders Thermal IR using professional meteorological Dvorak BD-curve:
-        - Warm ocean (> 15°C): Transparent (alpha = 0) so the map/coastline is visible
-        - Low clouds (0°C to 15°C): Subtle translucent cool gray/blue (alpha 0.2 to 0.5)
-        - Moderate convective rainbands (-25°C to -45°C): Vivid Cyan / Green (alpha 0.8)
-        - Deep convective eyewall (-50°C to -85°C): Intense Yellow / Orange / Red / White (alpha 1.0)
+        Renders Thermal IR using high-contrast Yellow-to-Reddish thermal gradient (no green):
+        - Core/Eyewall (-60°C to -85°C): Deep Crimson / Ruby Red
+        - High Convective Clouds (-40°C to -60°C): Vivid Red & Fiery Orange
+        - Spiral Rainbands (-15°C to -40°C): Warm Golden Amber & Vibrant Yellow
+        - Warm Ocean (> 12°C): Transparent (alpha = 0) so basemap & coastlines show through
         """
         celsius = tir_kelvin - 273.15
-        norm_val = np.clip((celsius - (-85.0)) / (30.0 - (-85.0)), 0.0, 1.0)
-        inverted = 1.0 - norm_val
-        cmap = cm.get_cmap("turbo")
-        rgba = cmap(inverted).copy()
+        # Colder clouds (down to -85°C) approach 1.0 (deep crimson), warmer clouds approach 0.1 (yellow)
+        norm_val = np.clip((-10.0 - celsius) / 75.0, 0.0, 1.0)
         
-        # Meteorological alpha mask: warm ocean (> 15°C) is transparent; cold storm clouds are opaque
-        # Completely removes the solid blue square box over the map!
-        alpha = np.clip((15.0 - celsius) / 30.0, 0.0, 1.0) ** 0.85
+        # YlOrRd: 0.0 = Light Yellow -> 0.4 = Golden Amber -> 0.7 = Vivid Red -> 1.0 = Deep Crimson
+        cmap = cm.get_cmap("YlOrRd")
+        rgba = cmap(norm_val).copy()
+        
+        # Alpha transparency: warm ocean (celsius > 12°C) is transparent; active storm clouds are opaque
+        alpha = np.clip((12.0 - celsius) / 25.0, 0.0, 1.0) ** 0.85
         rgba[..., 3] = alpha
         
         img = Image.fromarray((rgba * 255).astype(np.uint8), mode="RGBA")
