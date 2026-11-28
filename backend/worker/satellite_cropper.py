@@ -236,72 +236,98 @@ class SatelliteCropper:
         gibs_url = "https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi"
         timeout = getattr(settings, "SATELLITE_REQUEST_TIMEOUT_SECONDS", 5.0)
 
-        for req_date in candidate_dates:
-            params = {
-                "SERVICE": "WMS",
-                "REQUEST": "GetMap",
-                "VERSION": "1.3.0",
-                "LAYERS": "VIIRS_SNPP_CorrectedReflectance_TrueColor",
-                "CRS": "EPSG:4326",
-                "BBOX": f"{min_lat:.3f},{min_lon:.3f},{max_lat:.3f},{max_lon:.3f}",
-                "WIDTH": str(self.grid_size),
-                "HEIGHT": str(self.grid_size),
-                "FORMAT": "image/png",
-                "TIME": req_date,
-                "TRANSPARENT": "TRUE"
-            }
+        # Select real-time 10-minute geostationary and high-cadence satellite layers based on longitude
+        geo_layers = []
+        if 50.0 <= center_lon <= 170.0:
+            # North Indian Ocean, Bay of Bengal, Arabian Sea, Western Pacific
+            geo_layers = [
+                ("Himawari_AHI_Band13_Clean_Infrared", "Himawari-9 AHI 10-Min Live Clean IR"),
+                ("Himawari_AHI_GeoColor", "Himawari-9 AHI 10-Min Live GeoColor"),
+                ("VIIRS_SNPP_CorrectedReflectance_TrueColor", "NASA VIIRS SNPP Direct Broadcast")
+            ]
+        elif -140.0 <= center_lon <= -20.0:
+            # North Atlantic, Caribbean, Gulf of Mexico, East Americas
+            geo_layers = [
+                ("GOES-East_ABI_Band13_Clean_Infrared", "NOAA GOES-East 10-Min Live Clean IR"),
+                ("GOES-East_ABI_GeoColor", "NOAA GOES-East 10-Min Live GeoColor"),
+                ("VIIRS_SNPP_CorrectedReflectance_TrueColor", "NASA VIIRS SNPP Direct Broadcast")
+            ]
+        else:
+            # Eastern Pacific / Central Pacific / Southern Oceans
+            geo_layers = [
+                ("GOES-West_ABI_Band13_Clean_Infrared", "NOAA GOES-West 10-Min Live Clean IR"),
+                ("Himawari_AHI_Band13_Clean_Infrared", "Himawari-9 AHI 10-Min Live Clean IR"),
+                ("VIIRS_SNPP_CorrectedReflectance_TrueColor", "NASA VIIRS SNPP Direct Broadcast")
+            ]
 
-            try:
-                resp = requests.get(gibs_url, params=params, timeout=timeout)
-                if resp.status_code == 200 and len(resp.content) > 1024:
-                    if resp.content.startswith(b"\x89PNG") or resp.content.startswith(b"\xff\xd8"):
-                        img = Image.open(io.BytesIO(resp.content)).convert("RGB")
-                        img = img.resize((self.grid_size, self.grid_size), Image.Resampling.BILINEAR)
-                        img_np = np.array(img, dtype=np.float32)
+        for layer_name, layer_label in geo_layers:
+            for req_date in candidate_dates:
+                params = {
+                    "SERVICE": "WMS",
+                    "REQUEST": "GetMap",
+                    "VERSION": "1.3.0",
+                    "LAYERS": layer_name,
+                    "CRS": "EPSG:4326",
+                    "BBOX": f"{min_lat:.3f},{min_lon:.3f},{max_lat:.3f},{max_lon:.3f}",
+                    "WIDTH": str(self.grid_size),
+                    "HEIGHT": str(self.grid_size),
+                    "FORMAT": "image/png",
+                    "TIME": req_date,
+                    "TRANSPARENT": "TRUE"
+                }
 
-                        # Radiometric calibration into standard multi-spectral brightness temperatures
-                        # Bright clouds (high reflectance) correspond to cold convective cloud tops
-                        cloud_reflectance = np.mean(img_np, axis=-1) / 255.0  # [0, 1]
-                        
-                        # Channel 0: TIR 10.8µm (Cold convective eyewall 190K - 220K, warm sea 295K - 305K)
-                        tir = 302.0 - (cloud_reflectance * 105.0)
-                        
-                        # Channel 1: Water Vapor 6.7µm (205K - 265K)
-                        wv = 260.0 - (cloud_reflectance * 48.0) + ((img_np[..., 1] - img_np[..., 0]) / 255.0) * 10.0
-                        
-                        # Channel 2: Microwave 89GHz (Precipitation hydrometeor scattering: 160K - 285K)
-                        mw = 285.0 - (cloud_reflectance ** 1.5 * 115.0)
+                try:
+                    resp = requests.get(gibs_url, params=params, timeout=timeout)
+                    if resp.status_code == 200 and len(resp.content) > 1024:
+                        if resp.content.startswith(b"\x89PNG") or resp.content.startswith(b"\xff\xd8"):
+                            img = Image.open(io.BytesIO(resp.content)).convert("RGB")
+                            img = img.resize((self.grid_size, self.grid_size), Image.Resampling.BILINEAR)
+                            img_np = np.array(img, dtype=np.float32)
 
-                        tir = np.clip(tir, 180.0, 315.0).astype(np.float32)
-                        wv = np.clip(wv, 200.0, 270.0).astype(np.float32)
-                        mw = np.clip(mw, 150.0, 300.0).astype(np.float32)
+                            # Radiometric calibration into standard multi-spectral brightness temperatures
+                            # Bright clouds (high reflectance) correspond to cold convective cloud tops
+                            cloud_reflectance = np.mean(img_np, axis=-1) / 255.0  # [0, 1]
+                            
+                            # Channel 0: TIR 10.8µm (Cold convective eyewall 190K - 220K, warm sea 295K - 305K)
+                            tir = 302.0 - (cloud_reflectance * 105.0)
+                            
+                            # Channel 1: Water Vapor 6.7µm (205K - 265K)
+                            wv = 260.0 - (cloud_reflectance * 48.0) + ((img_np[..., 1] - img_np[..., 0]) / 255.0) * 10.0
+                            
+                            # Channel 2: Microwave 89GHz (Precipitation hydrometeor scattering: 160K - 285K)
+                            mw = 285.0 - (cloud_reflectance ** 1.5 * 115.0)
 
-                        raw_channels = np.stack([tir, wv, mw], axis=0)
+                            tir = np.clip(tir, 180.0, 315.0).astype(np.float32)
+                            wv = np.clip(wv, 200.0, 270.0).astype(np.float32)
+                            mw = np.clip(mw, 150.0, 300.0).astype(np.float32)
 
-                        # Cache live granule snapshot with automatic LRU pruning (keep latest 40 files)
-                        try:
-                            cache_file = settings.SATELLITE_CACHE_DIR / f"{storm_id}_{int(time.time())}_live.png"
-                            img.save(cache_file, format="PNG")
-                            cached_files = sorted(settings.SATELLITE_CACHE_DIR.glob("*_live.png"), key=os.path.getmtime, reverse=True)
-                            for old_file in cached_files[40:]:
-                                try:
-                                    old_file.unlink()
-                                except Exception:
-                                    pass
-                        except Exception as cache_err:
-                            logger.debug(f"Failed to write satellite cache: {cache_err}")
+                            raw_channels = np.stack([tir, wv, mw], axis=0)
 
-                        previews = {
-                            "tir_10_8": self.render_tir_colormap(tir),
-                            "wv_6_7": self.render_wv_colormap(wv),
-                            "mw_89": self.render_mw_colormap(mw)
-                        }
+                            # Cache live granule snapshot with automatic LRU pruning (keep latest 40 files)
+                            try:
+                                cache_file = settings.SATELLITE_CACHE_DIR / f"{storm_id}_{int(time.time())}_live.png"
+                                img.save(cache_file, format="PNG")
+                                cached_files = sorted(settings.SATELLITE_CACHE_DIR.glob("*_live.png"), key=os.path.getmtime, reverse=True)
+                                for old_file in cached_files[40:]:
+                                    try:
+                                        old_file.unlink()
+                                    except Exception:
+                                        pass
+                            except Exception as cache_err:
+                                logger.debug(f"Failed to write satellite cache: {cache_err}")
 
-                        logger.info(f"Successfully fetched LIVE satellite granule from NASA GIBS ({req_date}) for {storm_id} at ({center_lat}, {center_lon})")
-                        self._granule_cache[cache_key] = (raw_channels, previews, True, f"NASA GIBS ({req_date})", time.time())
-                        return raw_channels, previews, True, f"NASA GIBS ({req_date})"
-            except Exception as e:
-                logger.debug(f"GIBS pass check for date {req_date}: {e}")
+                            previews = {
+                                "tir_10_8": self.render_tir_colormap(tir),
+                                "wv_6_7": self.render_wv_colormap(wv),
+                                "mw_89": self.render_mw_colormap(mw)
+                            }
+
+                            provider_str = f"{layer_label} ({req_date})"
+                            logger.info(f"Successfully fetched LIVE satellite granule from {provider_str} for {storm_id} at ({center_lat}, {center_lon})")
+                            self._granule_cache[cache_key] = (raw_channels, previews, True, provider_str, time.time())
+                            return raw_channels, previews, True, provider_str
+                except Exception as e:
+                    logger.debug(f"GIBS pass check for layer {layer_name} date {req_date}: {e}")
 
         return None, None, False, "UNAVAILABLE"
 
