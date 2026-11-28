@@ -24,7 +24,7 @@ export const XAIStudio = ({ stormData }) => {
   const canvasRef = useRef(null);
   const previews = stormData?.previews || {};
   const gradCamMatrix = stormData?.grad_cam_attention_map || [];
-  const stormName = stormData?.storm_name || 'REMAL';
+  const stormName = stormData?.storm_name || 'INVEST-91B';
   const category = stormData?.current_intensity?.category || 'Very Severe Cyclonic Storm';
 
   // Render combined composite on Canvas safely

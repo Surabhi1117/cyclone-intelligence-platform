@@ -124,7 +124,26 @@ class CycloneInferenceEngine:
 
         category_probs = outputs["category_probs"][0].cpu().numpy()
         category_idx = int(np.argmax(category_probs))
-        category_name = CATEGORY_CLASSES[category_idx]
+        
+        # Ground category to physical WMO wind speed bounds if provided
+        def get_wmo_category(vmax: float) -> str:
+            if vmax < 34:
+                return "Depression"
+            elif vmax < 48:
+                return "Deep Depression"
+            elif vmax < 64:
+                return "Cyclonic Storm"
+            elif vmax < 90:
+                return "Severe Cyclonic Storm"
+            elif vmax < 120:
+                return "Extremely Severe Cyclonic Storm"
+            else:
+                return "Super Cyclonic Storm"
+
+        if current_vmax_kts > 0:
+            category_name = get_wmo_category(current_vmax_kts)
+        else:
+            category_name = CATEGORY_CLASSES[category_idx]
         category_confidence = float(category_probs[category_idx])
 
         # Track trajectory parsing

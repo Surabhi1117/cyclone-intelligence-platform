@@ -31,7 +31,7 @@ export const EarlyWarning = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          storm_id: stormId || '2024147N19089_REMAL',
+          storm_id: stormId || 'INVEST_91B_BOB',
           bulletin_number: 14
         })
       });

@@ -30,7 +30,7 @@ export const LAYOUT_PRESETS = {
 
 export const DashboardProvider = ({ children }) => {
   const [activeBasin, setActiveBasin] = useState('All Basins');
-  const [selectedStormId, setSelectedStormId] = useState('2024147N19089_REMAL');
+  const [selectedStormId, setSelectedStormId] = useState('INVEST_91B_BOB');
   
   // Pluggable Layout State
   const [widgetOrder, setWidgetOrder] = useState(['map', 'satellite', 'telemetry', 'forecast', 'logs']);
