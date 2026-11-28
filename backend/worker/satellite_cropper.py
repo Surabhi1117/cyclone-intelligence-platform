@@ -118,10 +118,11 @@ class SatelliteCropper:
             mw -= shear_convection * 70.0
 
         else:  # Curved Band
+            core_mask = np.exp(-(r ** 2) / 0.16)
             band_mask = np.clip(spiral_bands, -0.2, 1.0) * np.exp(-1.2 * r)
-            tir -= band_mask * 68.0
-            wv -= band_mask * 30.0
-            mw -= band_mask * 55.0
+            tir -= (core_mask * 78.0) + (band_mask * 45.0)
+            wv -= (core_mask * 35.0) + (band_mask * 22.0)
+            mw -= (core_mask * 75.0) + (band_mask * 45.0)
 
         # Add atmospheric turbulence & granulation noise
         noise = np.random.normal(0, 2.5, (size, size)).astype(np.float32)
@@ -158,26 +159,15 @@ class SatelliteCropper:
         return np.clip(normalized, -2.5, 2.5)
 
     def render_tir_colormap(self, tir_kelvin: np.ndarray) -> str:
-        """
-        Renders Thermal IR using high-contrast Yellow-to-Reddish thermal gradient (no green):
-        - Core/Eyewall (-60°C to -85°C): Deep Crimson / Ruby Red
-        - High Convective Clouds (-40°C to -60°C): Vivid Red & Fiery Orange
-        - Spiral Rainbands (-15°C to -40°C): Warm Golden Amber & Vibrant Yellow
-        - Warm Ocean (> 12°C): Transparent (alpha = 0) so basemap & coastlines show through
-        """
+        """Renders Thermal IR using enhanced meteorological BD-curve rainbow colormap."""
+        # Convert Kelvin to Celsius: -90°C to +40°C
         celsius = tir_kelvin - 273.15
-        # Colder clouds (down to -85°C) approach 1.0 (deep crimson), warmer clouds approach 0.1 (yellow)
-        norm_val = np.clip((-10.0 - celsius) / 75.0, 0.0, 1.0)
-        
-        # YlOrRd: 0.0 = Light Yellow -> 0.4 = Golden Amber -> 0.7 = Vivid Red -> 1.0 = Deep Crimson
-        cmap = cm.get_cmap("YlOrRd")
-        rgba = cmap(norm_val).copy()
-        
-        # Alpha transparency: warm ocean (celsius > 12°C) is transparent; active storm clouds are opaque
-        alpha = np.clip((12.0 - celsius) / 25.0, 0.0, 1.0) ** 0.85
-        rgba[..., 3] = alpha
-        
-        img = Image.fromarray((rgba * 255).astype(np.uint8), mode="RGBA")
+        norm_val = np.clip((celsius - (-80.0)) / (30.0 - (-80.0)), 0.0, 1.0)
+        # Invert so cold cloud tops are bright vivid red/cyan/white
+        inverted = 1.0 - norm_val
+        cmap = cm.get_cmap("turbo")
+        rgba = cmap(inverted)
+        img = Image.fromarray((rgba * 255).astype(np.uint8))
         return self._image_to_base64(img)
 
     def render_wv_colormap(self, wv_kelvin: np.ndarray) -> str:

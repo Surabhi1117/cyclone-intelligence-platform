@@ -452,14 +452,15 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
           {showIRHeatmap && (
             <div className="pt-1.5 border-t border-slate-800 space-y-1">
               <div className="flex items-center justify-between text-[9px] text-slate-400">
-                <span className="font-semibold text-amber-300">Clean Thermal IR (10.8µm):</span>
-                <span>Cold Cloud Tops &rarr; Core</span>
+                <span className="font-semibold text-cyan-300">Clean Thermal IR (10.8µm):</span>
+                <span>Cold Cloud Tops &rarr; Eye</span>
               </div>
-              <div className="h-1.5 w-full rounded-sm bg-gradient-to-r from-yellow-300 via-amber-500 via-orange-500 to-red-700 border border-slate-700/60"></div>
+              <div className="h-1.5 w-full rounded-sm bg-gradient-to-r from-red-600 via-amber-400 via-emerald-400 via-cyan-400 to-blue-700 border border-slate-700/60"></div>
               <div className="flex justify-between text-[8px] text-slate-400 font-mono">
-                <span>-20°C (Yellow Bands)</span>
-                <span>-45°C (Orange)</span>
-                <span>-75°C (Red Core)</span>
+                <span>-80°C (Red Core)</span>
+                <span>-50°C (Yellow)</span>
+                <span>-30°C (Green Band)</span>
+                <span>+25°C (Ocean Blue)</span>
               </div>
               <div className="flex items-center space-x-2 text-[10px] pt-1">
                 <span>IR Opacity:</span>
