@@ -22,6 +22,13 @@ def get_active_storms(basin: Optional[str] = Query(None, description="Filter by 
     return storms
 
 
+@router.get("/historical")
+def get_historical_catalogue() -> List[Dict[str, Any]]:
+    """Returns the comprehensive catalogue of past historical cyclones for replay & case studies."""
+    from api.routes.benchmark import get_historical_storm_list
+    return get_historical_storm_list()
+
+
 @router.get("/{storm_id}/history")
 def get_storm_history(storm_id: str) -> Dict[str, Any]:
     """Returns historical trajectory and past observations for a given storm."""

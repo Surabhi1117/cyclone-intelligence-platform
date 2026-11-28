@@ -148,8 +148,12 @@ export const Header = ({
 
         {/* Storm Selector & Quick Action Toolbar */}
         <div className="flex items-center space-x-2">
-          {/* Storm Selector Tabs */}
+          {/* Active Live Storm Selector Tabs */}
           <div className="flex items-center space-x-1.5 overflow-x-auto py-1">
+            <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-800/50 mr-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              LIVE ({activeStorms.length})
+            </span>
             {activeStorms.map((storm) => {
               const isSelected = storm.storm_id === selectedStormId;
               return (
@@ -167,6 +171,16 @@ export const Header = ({
                 </button>
               );
             })}
+
+            {/* Direct Switch to Historical Archives */}
+            <button
+              onClick={() => setActivePage('replay')}
+              className="flex items-center space-x-1 px-2.5 py-1 rounded-lg border border-purple-800/40 bg-purple-950/40 hover:bg-purple-900/50 text-purple-300 text-xs font-medium transition-all"
+              title="Access full historical archive (Remal, Ialy, Dana, Biparjoy, Milton...)"
+            >
+              <History className="w-3 h-3 text-purple-400" />
+              <span className="hidden md:inline">Past Cyclones Archive</span>
+            </button>
           </div>
 
           {/* Quick Action Toolbar */}
