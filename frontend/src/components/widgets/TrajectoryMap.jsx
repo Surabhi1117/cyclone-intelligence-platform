@@ -236,10 +236,10 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
                 ? 'bg-cyan-950 border-cyan-500 text-cyan-300' 
                 : 'bg-slate-800/60 border-slate-700 text-slate-400'
             }`}
-            title="Toggle Satellite Thermal IR Raster Overlay"
+            title="Toggle Clean Thermal Infrared (10.8µm) Satellite Overlay"
           >
             <Eye className="w-3 h-3" />
-            <span>IR Raster</span>
+            <span>Thermal IR (10.8µm)</span>
           </button>
 
           {/* Cone toggle */}
@@ -448,20 +448,34 @@ export const TrajectoryMap = ({ stormData, isLoading }) => {
             <span className="flex items-center gap-1"><span className="w-2 h-2 bg-indigo-500/40 border border-indigo-400 inline-block"></span> Cone</span>
           </div>
 
-          {/* IR Opacity Slider if active */}
+          {/* Thermal IR Temperature Scale & Opacity */}
           {showIRHeatmap && (
-            <div className="pt-1 border-t border-slate-800 flex items-center space-x-2 text-[10px]">
-              <span>IR Opacity:</span>
-              <input
-                type="range"
-                min="0.1"
-                max="1.0"
-                step="0.05"
-                value={irOpacity}
-                onChange={(e) => setIrOpacity(parseFloat(e.target.value))}
-                className="w-20 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-400"
-              />
-              <span className="text-cyan-300 font-bold">{Math.round(irOpacity * 100)}%</span>
+            <div className="pt-1.5 border-t border-slate-800 space-y-1">
+              <div className="flex items-center justify-between text-[9px] text-slate-400">
+                <span className="font-semibold text-cyan-300">Clean Thermal IR (10.8µm):</span>
+                <span>Cold Cloud Tops</span>
+              </div>
+              <div className="h-1.5 w-full rounded-sm bg-gradient-to-r from-red-600 via-yellow-400 via-emerald-400 via-cyan-400 to-blue-900 border border-slate-700/60"></div>
+              <div className="flex justify-between text-[8px] text-slate-400 font-mono">
+                <span>-80°C (Core)</span>
+                <span>-50°C</span>
+                <span>-30°C (Rainband)</span>
+                <span>0°C</span>
+                <span>+25°C (Ocean)</span>
+              </div>
+              <div className="flex items-center space-x-2 text-[10px] pt-1">
+                <span>IR Opacity:</span>
+                <input
+                  type="range"
+                  min="0.1"
+                  max="1.0"
+                  step="0.05"
+                  value={irOpacity}
+                  onChange={(e) => setIrOpacity(parseFloat(e.target.value))}
+                  className="w-20 h-1 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-400"
+                />
+                <span className="text-cyan-300 font-bold">{Math.round(irOpacity * 100)}%</span>
+              </div>
             </div>
           )}
         </div>
