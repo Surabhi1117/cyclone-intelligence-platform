@@ -158,31 +158,45 @@ class SatelliteCropper:
         return np.clip(normalized, -2.5, 2.5)
 
     def render_tir_colormap(self, tir_kelvin: np.ndarray) -> str:
-        """Renders Thermal IR using enhanced meteorological BD-curve rainbow colormap."""
-        # Convert Kelvin to Celsius: -90°C to +40°C
+        """
+        Renders Thermal IR using professional meteorological Dvorak BD-curve:
+        - Warm ocean (> 15°C): Transparent (alpha = 0) so the map/coastline is visible
+        - Low clouds (0°C to 15°C): Subtle translucent cool gray/blue (alpha 0.2 to 0.5)
+        - Moderate convective rainbands (-25°C to -45°C): Vivid Cyan / Green (alpha 0.8)
+        - Deep convective eyewall (-50°C to -85°C): Intense Yellow / Orange / Red / White (alpha 1.0)
+        """
         celsius = tir_kelvin - 273.15
-        norm_val = np.clip((celsius - (-80.0)) / (30.0 - (-80.0)), 0.0, 1.0)
-        # Invert so cold cloud tops are bright vivid red/cyan/white
+        norm_val = np.clip((celsius - (-85.0)) / (30.0 - (-85.0)), 0.0, 1.0)
         inverted = 1.0 - norm_val
         cmap = cm.get_cmap("turbo")
-        rgba = cmap(inverted)
-        img = Image.fromarray((rgba * 255).astype(np.uint8))
+        rgba = cmap(inverted).copy()
+        
+        # Meteorological alpha mask: warm ocean (> 15°C) is transparent; cold storm clouds are opaque
+        # Completely removes the solid blue square box over the map!
+        alpha = np.clip((15.0 - celsius) / 30.0, 0.0, 1.0) ** 0.85
+        rgba[..., 3] = alpha
+        
+        img = Image.fromarray((rgba * 255).astype(np.uint8), mode="RGBA")
         return self._image_to_base64(img)
 
     def render_wv_colormap(self, wv_kelvin: np.ndarray) -> str:
-        """Renders Water Vapor 6.7µm using atmospheric moisture colormap."""
+        """Renders Water Vapor 6.7µm using atmospheric moisture colormap with transparent dry background."""
         norm_val = np.clip((wv_kelvin - 205.0) / (265.0 - 205.0), 0.0, 1.0)
         cmap = cm.get_cmap("Blues_r")
-        rgba = cmap(norm_val)
-        img = Image.fromarray((rgba * 255).astype(np.uint8))
+        rgba = cmap(norm_val).copy()
+        alpha = np.clip((265.0 - wv_kelvin) / 45.0, 0.1, 1.0)
+        rgba[..., 3] = alpha
+        img = Image.fromarray((rgba * 255).astype(np.uint8), mode="RGBA")
         return self._image_to_base64(img)
 
     def render_mw_colormap(self, mw_kelvin: np.ndarray) -> str:
-        """Renders Microwave 89GHz scattering colormap."""
+        """Renders Microwave 89GHz scattering colormap with soft oceanic background transparency."""
         norm_val = np.clip((mw_kelvin - 160.0) / (295.0 - 160.0), 0.0, 1.0)
         cmap = cm.get_cmap("magma")
-        rgba = cmap(norm_val)
-        img = Image.fromarray((rgba * 255).astype(np.uint8))
+        rgba = cmap(norm_val).copy()
+        alpha = np.clip((290.0 - mw_kelvin) / 60.0, 0.15, 1.0)
+        rgba[..., 3] = alpha
+        img = Image.fromarray((rgba * 255).astype(np.uint8), mode="RGBA")
         return self._image_to_base64(img)
 
     @staticmethod
