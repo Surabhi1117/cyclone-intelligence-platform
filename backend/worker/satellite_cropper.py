@@ -70,14 +70,18 @@ class SatelliteCropper:
         y, x = np.mgrid[-1:1:complex(0, size), -1:1:complex(0, size)]
         r = np.sqrt(x**2 + y**2)
         theta = np.arctan2(y, x)
-
+        # Dynamic meteorological morphology:
+        # Southern Hemisphere cyclones rotate clockwise; Northern Hemisphere rotate counter-clockwise
+        theta_eff = -theta if center_lat < 0 else theta
+        
         # Base atmospheric temperature background
         tir = np.full((size, size), 295.0, dtype=np.float32)  # Warm ocean surface
         wv = np.full((size, size), 245.0, dtype=np.float32)   # Moderate mid-level humidity
         mw = np.full((size, size), 280.0, dtype=np.float32)   # Ambient microwave emission
 
-        # Spiral rainbands parameterization: r = a * exp(b * theta)
-        spiral_angle = 3.5 * theta - 4.5 * np.log(np.clip(r, 0.05, 1.5))
+        # Spiral rainbands parameterization with intensity-adaptive curvature
+        band_tightness = max(2.8, min(4.8, 3.2 + (vmax_kts / 80.0)))
+        spiral_angle = band_tightness * theta_eff - 4.2 * np.log(np.clip(r, 0.05, 1.5))
         spiral_bands = np.sin(spiral_angle) * np.exp(-1.8 * r)
 
         # Eye and Eyewall structure based on intensity
