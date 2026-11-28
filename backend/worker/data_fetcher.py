@@ -443,8 +443,8 @@ class DataFetcher:
             # Default to first storm
             storm = list(self.active_simulated_storms.values())[0]
 
-        # Step storm state forward slightly
-        storm.advance_step(dt_hours=1.5)
+        # Step storm state forward gently (0.08h = ~5 min satellite observation cadence)
+        storm.advance_step(dt_hours=0.08)
 
         now_iso = datetime.datetime.utcnow().isoformat() + "Z"
         granule_id = f"{storm.storm_id}_{int(time.time())}"
