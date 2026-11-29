@@ -19,6 +19,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 978.0,
         "landfall": "Khepupara / Sagar Island, West Bengal & Bangladesh",
         "category": "Severe Cyclonic Storm",
+        "year": 2024,
+        "era": "RECENT",
         "description": "Devastating cyclonic storm in the northern Bay of Bengal that made landfall over the Sundarbans mangrove delta, causing widespread saltwater storm surge and crippling metropolitan Kolkata.",
         "track_ground_truth": [
             {"hour": 0, "time": "2024-05-24 12:00", "lat": 16.5, "lon": 88.0, "vmax": 30, "pmin": 1002},
@@ -86,6 +88,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 982.0,
         "landfall": "Dhamra / Habalikhati, Kendrapara & Bhadrak, Odisha, India",
         "category": "Severe Cyclonic Storm",
+        "year": 2024,
+        "era": "RECENT",
         "description": "High-impact October cyclone targeting the northern Odisha coast, triggering an evacuation of over 600,000 people and zero-casualty management by Odisha SDMA.",
         "track_ground_truth": [
             {"hour": 0, "time": "2024-10-22 00:00", "lat": 14.2, "lon": 89.5, "vmax": 30, "pmin": 1004},
@@ -153,6 +157,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 988.0,
         "landfall": "Mombasa / Malindi, Kenya & Tanzania Coast",
         "category": "Moderate Tropical Storm",
+        "year": 2024,
+        "era": "RECENT",
         "description": "Rare equatorial cyclone that formed in the southwest Indian Ocean and tracked unusually close to the East African coastline near Kenya and Tanzania, bringing torrential convective bands and high surf.",
         "track_ground_truth": [
             {"hour": 0, "time": "2024-05-16 12:00", "lat": -9.1, "lon": 52.5, "vmax": 35, "pmin": 1001},
@@ -217,6 +223,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 986.0,
         "landfall": "Bapatla, Andhra Pradesh (Chennai urban deluge)",
         "category": "Severe Cyclonic Storm",
+        "year": 2023,
+        "era": "RECENT",
         "description": "Quasi-stationary coastal storm that stalled off the Chennai coast, unleashing unprecedented 500 mm rain squalls, paralyzing India's major tech & automotive hub.",
         "track_ground_truth": [
             {"hour": 0, "time": "2023-12-01 12:00", "lat": 9.5, "lon": 85.0, "vmax": 30, "pmin": 1004},
@@ -278,6 +286,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 948.0,
         "landfall": "Jakhau Port, Kutch, Gujarat, India",
         "category": "Extremely Severe Cyclonic Storm",
+        "year": 2023,
+        "era": "RECENT",
         "description": "Extremely long-duration cyclonic storm in the Arabian Sea with intricate recurving trajectory towards the Gujarat coast, setting longevity records.",
         "track_ground_truth": [
             {"hour": 0, "time": "2023-06-06 00:00", "lat": 12.1, "lon": 66.0, "vmax": 35, "pmin": 1000},
@@ -426,6 +436,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 897.0,
         "landfall": "Siesta Key / Sarasota, Florida, USA",
         "category": "Category 5 Major Hurricane",
+        "year": 2024,
+        "era": "RECENT",
         "description": "Record-shattering rapid intensification in the Gulf of Mexico, dropping to 897 hPa in less than 24 hours, followed by widespread tornado outbreaks across the Florida peninsula.",
         "track_ground_truth": [
             {"hour": 0, "time": "2024-10-05 12:00", "lat": 22.1, "lon": -95.0, "vmax": 35, "pmin": 1006},
@@ -490,6 +502,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 938.0,
         "landfall": "Perry, Big Bend, Florida (Catastrophic NC mountain floods)",
         "category": "Category 4 Major Hurricane",
+        "year": 2024,
+        "era": "RECENT",
         "description": "Massive, fast-moving hurricane that struck the Florida Big Bend at Category 4, then propelled catastrophic tropical moisture into the southern Appalachian mountains, causing historic inland river flooding.",
         "track_ground_truth": [
             {"hour": 0, "time": "2024-09-24 12:00", "lat": 19.5, "lon": -85.5, "vmax": 40, "pmin": 1000},
@@ -551,6 +565,8 @@ HISTORICAL_STORMS_DATABASE = {
         "lowest_pmin_hpa": 915.0,
         "landfall": "Hainan, China / Haiphong & Quang Ninh, Vietnam",
         "category": "Category 5 Equivalent Super Typhoon",
+        "year": 2024,
+        "era": "RECENT",
         "description": "The strongest typhoon to hit Southeast Asia in over three decades, sustaining Category 5 intensity over the South China Sea before devastating northern Vietnam and southern China.",
         "track_ground_truth": [
             {"hour": 0, "time": "2024-09-01 12:00", "lat": 15.0, "lon": 123.5, "vmax": 40, "pmin": 1000},
@@ -901,8 +917,8 @@ def get_historical_storm_list() -> List[Dict[str, Any]]:
             "category": s["category"],
             "landfall": s["landfall"]
         })
-    # Sort: Recent storms first (2024, 2023), then Historic Giants (2020 down to 1999)
-    return sorted(items, key=lambda x: (0 if x["era"] == "RECENT" else 1, -x["year"]))
+    # Sort purely by descending year: 2024 → 2023 → 2020 → 2019 → 2013 → 2005 → 1999
+    return sorted(items, key=lambda x: -x["year"])
 
 
 @router.get("/storm/{storm_id}")
