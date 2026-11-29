@@ -174,6 +174,12 @@ export const HistoricalReplay = () => {
   const dossier = stormData.impact_dossier || {};
 
   const filteredStorms = stormList.filter((s) => {
+    if (basinFilter === 'RECENT') {
+      return s.era === 'RECENT';
+    }
+    if (basinFilter === 'HISTORIC') {
+      return s.era === 'HISTORIC_GIANT';
+    }
     if (basinFilter === 'NIO') {
       return s.basin.includes('Indian') || s.basin.includes('Bengal') || s.basin.includes('Arabian');
     }
@@ -204,8 +210,8 @@ export const HistoricalReplay = () => {
           </div>
         </div>
 
-        {/* Basin Filter Tabs */}
-        <div className="flex items-center space-x-1.5 bg-[#070b14] p-1 rounded-lg border border-[#1e2f52]">
+        {/* Basin & Era Filter Tabs */}
+        <div className="flex items-center space-x-1.5 bg-[#070b14] p-1 rounded-lg border border-[#1e2f52] flex-wrap gap-1">
           <button
             onClick={() => setBasinFilter('ALL')}
             className={`px-3 py-1 rounded-md text-xs font-mono font-medium transition-all ${
@@ -214,7 +220,27 @@ export const HistoricalReplay = () => {
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            All Storms ({stormList.length})
+            All Archives ({stormList.length})
+          </button>
+          <button
+            onClick={() => setBasinFilter('RECENT')}
+            className={`px-3 py-1 rounded-md text-xs font-mono font-medium transition-all flex items-center gap-1 ${
+              basinFilter === 'RECENT'
+                ? 'bg-cyan-900/70 text-cyan-200 border border-cyan-400/60 shadow'
+                : 'text-cyan-400/80 hover:text-cyan-200'
+            }`}
+          >
+            <span>⚡ Recent (2023–2024)</span>
+          </button>
+          <button
+            onClick={() => setBasinFilter('HISTORIC')}
+            className={`px-3 py-1 rounded-md text-xs font-mono font-medium transition-all flex items-center gap-1 ${
+              basinFilter === 'HISTORIC'
+                ? 'bg-amber-950/80 text-amber-200 border border-amber-500/60 shadow'
+                : 'text-amber-400/80 hover:text-amber-200'
+            }`}
+          >
+            <span>🌪️ Historic Giants</span>
           </button>
           <button
             onClick={() => setBasinFilter('NIO')}
@@ -247,6 +273,7 @@ export const HistoricalReplay = () => {
         <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin">
           {filteredStorms.map((s) => {
             const isSelected = selectedStormId === s.storm_id;
+            const isRecent = s.era === 'RECENT';
             return (
               <button
                 key={s.storm_id}
@@ -259,7 +286,18 @@ export const HistoricalReplay = () => {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-xs font-bold text-slate-100">{s.name}</span>
-                  <CategoryBadge category={s.category} className="text-[9px] px-1.5 py-0" />
+                  <div className="flex items-center gap-1">
+                    {isRecent ? (
+                      <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-cyan-950 text-cyan-300 border border-cyan-700/60 font-semibold whitespace-nowrap">
+                        ⚡ RECENT
+                      </span>
+                    ) : (
+                      <span className="text-[8px] font-mono px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-700/60 font-semibold whitespace-nowrap">
+                        🌪️ HISTORIC
+                      </span>
+                    )}
+                    <CategoryBadge category={s.category} className="text-[9px] px-1.5 py-0" />
+                  </div>
                 </div>
                 <div className="flex items-center gap-2 mt-1 text-[10px] font-mono text-slate-400">
                   <span>{s.dates}</span>
